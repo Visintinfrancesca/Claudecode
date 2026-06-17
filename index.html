@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Scontrini">
+  <title>Scontrini Missione</title>
+  <link rel="manifest" href="./manifest.json">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f1a;
+      --surface: #1e1e30;
+      --card: #252538;
+      --accent: #6366f1;
+      --accent2: #818cf8;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --text: #f1f5f9;
+      --text2: #94a3b8;
+      --border: #334155;
+      --safe-top: env(safe-area-inset-top);
+      --safe-bot: env(safe-area-inset-bottom);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      padding: calc(var(--safe-top) + 16px) 16px calc(var(--safe-bot) + 80px);
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .subtitle { color: var(--text2); font-size: 0.85rem; margin-bottom: 24px; }
+
+    /* HEADER SESSIONE */
+    .session-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .session-bar input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 600;
+      outline: none;
+    }
+    .session-bar input::placeholder { color: var(--text2); font-weight: 400; }
+    .session-icon { font-size: 1.4rem; }
+
+    /* PULSANTE AGGIUNGI */
+    .add-btn {
+      width: 100%;
+      padding: 18px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 16px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.1s, opacity 0.1s;
+    }
+    .add-btn:active { transform: scale(0.97); opacity: 0.9; }
+    .add-btn .icon { font-size: 1.4rem; }
+
+    /* LISTA SCONTRINI */
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .list-title { font-weight: 600; color: var(--text2); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .count-badge {
+      background: var(--accent);
+      color: white;
+      border-radius: 20px;
+      padding: 2px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .receipt-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+    }
+
+    .thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .card-info { flex: 1; min-width: 0; }
+    .card-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-meta { color: var(--text2); font-size: 0.8rem; margin-top: 2px; }
+
+    .card-delete {
+      background: none;
+      border: none;
+      color: var(--danger);
+      font-size: 1.3rem;
+      cursor: pointer;
+      padding: 4px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .card-fields {
+      padding: 0 14px 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text2);
+      font-weight: 600;
+    }
+    .field select, .field input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.95rem;
+      padding: 10px 12px;
+      width: 100%;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    .field select:focus, .field input:focus {
+      border-color: var(--accent);
+    }
+    .field.full { grid-column: 1 / -1; }
+
+    /* STATO PDF */
+    .pdf-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.75rem;
+      margin-top: 4px;
+    }
+    .pdf-status.ok { color: var(--success); }
+    .pdf-status.pending { color: var(--text2); }
+
+    /* EMPTY STATE */
+    .empty {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text2);
+    }
+    .empty .icon { font-size: 3rem; margin-bottom: 12px; }
+    .empty p { font-size: 0.9rem; line-height: 1.5; }
+
+    /* BARRA INFERIORE */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px calc(var(--safe-bot) + 12px);
+      display: flex;
+      gap: 10px;
+    }
+
+    .save-btn {
+      flex: 1;
+      padding: 15px;
+      border: none;
+      border-radius: 14px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.1s, opacity 0.1s;
+    }
+    .save-btn:active { transform: scale(0.97); opacity: 0.9; }
+    .save-btn.primary { background: var(--success); color: white; }
+    .save-btn.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .save-btn:disabled { opacity: 0.4; pointer-events: none; }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      top: calc(var(--safe-top) + 16px);
+      left: 16px;
+      right: 16px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      z-index: 100;
+      transform: translateY(-120%);
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .toast.show { transform: translateY(0); }
+    .toast.success { border-color: var(--success); }
+    .toast.error { border-color: var(--danger); }
+
+    /* INPUT FOTO NASCOSTO */
+    #photoInput { display: none; }
+
+    /* SPINNER */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>📋 Scontrini Missione</h1>
+  <p class="subtitle">Scatta le foto e salva i PDF su iCloud</p>
+
+  <div class="session-bar">
+    <span class="session-icon">✈️</span>
+    <input type="text" id="missionName" placeholder="Nome missione (es. Convegno Roma 2026)" autocomplete="off">
+  </div>
+
+  <button class="add-btn" onclick="addPhoto()">
+    <span class="icon">📷</span>
+    Aggiungi scontrino
+  </button>
+
+  <input type="file" id="photoInput" accept="image/*" capture="environment" multiple>
+
+  <div id="listHeader" class="list-header" style="display:none">
+    <span class="list-title">Scontrini</span>
+    <span class="count-badge" id="countBadge">0</span>
+  </div>
+
+  <div id="receiptList"></div>
+
+  <div id="emptyState" class="empty">
+    <div class="icon">🧾</div>
+    <p>Nessuno scontrino ancora.<br>Premi il pulsante qui sopra per scattare una foto.</p>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="bottom-bar">
+    <button class="save-btn secondary" id="previewBtn" onclick="previewAll()" disabled>
+      👁 Anteprima
+    </button>
+    <button class="save-btn primary" id="saveBtn" onclick="saveAll()" disabled>
+      ☁️ Salva su iCloud
+    </button>
+  </div>
+
+<script>
+const { jsPDF } = window.jspdf;
+
+let receipts = [];
+let nextId = 1;
+
+const categories = [
+  { value: 'vitto', label: '🍽 Vitto' },
+  { value: 'trasporto', label: '🚆 Trasporto' },
+  { value: 'alloggio', label: '🏨 Alloggio' },
+  { value: 'taxi', label: '🚕 Taxi/NCC' },
+  { value: 'parcheggio', label: '🅿️ Parcheggio' },
+  { value: 'altro', label: '📌 Altro' },
+];
+
+// Service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+function addPhoto() {
+  document.getElementById('photoInput').click();
+}
+
+document.getElementById('photoInput').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files);
+  if (!files.length) return;
+
+  for (const file of files) {
+    const id = nextId++;
+    const dataUrl = await readFile(file);
+    const compressed = await compressImage(dataUrl, 1400);
+    const sizeKb = Math.round(compressed.length * 0.75 / 1024);
+
+    receipts.push({
+      id,
+      original: dataUrl,
+      compressed,
+      name: file.name.replace(/\.[^.]+$/, ''),
+      category: 'altro',
+      amount: '',
+      note: '',
+      sizeKb,
+      pdf: null,
+    });
+  }
+
+  e.target.value = '';
+  render();
+  updateButtons();
+});
+
+function readFile(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = e => res(e.target.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+function compressImage(dataUrl, maxPx) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      let w = img.width, h = img.height;
+      if (w > maxPx || h > maxPx) {
+        if (w > h) { h = Math.round(h * maxPx / w); w = maxPx; }
+        else { w = Math.round(w * maxPx / h); h = maxPx; }
+      }
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      res(canvas.toDataURL('image/jpeg', 0.78));
+    };
+    img.src = dataUrl;
+  });
+}
+
+async function generatePdf(receipt) {
+  const img = new Image();
+  await new Promise(res => { img.onload = res; img.src = receipt.compressed; });
+
+  const isLandscape = img.width > img.height;
+  const doc = new jsPDF({ orientation: isLandscape ? 'l' : 'p', unit: 'mm', format: 'a4' });
+
+  const pw = doc.internal.pageSize.getWidth();
+  const ph = doc.internal.pageSize.getHeight();
+
+  const margin = 15;
+  const headerH = 22;
+
+  // Header
+  doc.setFillColor(79, 70, 229);
+  doc.rect(0, 0, pw, headerH, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  const mission = document.getElementById('missionName').value.trim() || 'Missione';
+  doc.text(mission, margin, 10);
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  const cat = categories.find(c => c.value === receipt.category)?.label.replace(/^.{2}/, '').trim() || '';
+  const amt = receipt.amount ? `€ ${parseFloat(receipt.amount).toFixed(2)}` : '';
+  doc.text([cat, amt].filter(Boolean).join('  —  '), margin, 17);
+  if (receipt.note) {
+    doc.text(receipt.note, pw - margin, 17, { align: 'right' });
+  }
+
+  // Immagine
+  const availW = pw - margin * 2;
+  const availH = ph - headerH - margin * 2;
+  const ratio = img.width / img.height;
+  let iw, ih;
+  if (ratio > availW / availH) { iw = availW; ih = iw / ratio; }
+  else { ih = availH; iw = ih * ratio; }
+  const ix = margin + (availW - iw) / 2;
+  const iy = headerH + margin + (availH - ih) / 2;
+
+  doc.addImage(receipt.compressed, 'JPEG', ix, iy, iw, ih, '', 'FAST');
+
+  // Footer
+  doc.setFontSize(7);
+  doc.setTextColor(150, 150, 150);
+  const today = new Date().toLocaleDateString('it-IT');
+  doc.text(`Generato il ${today}`, pw / 2, ph - 5, { align: 'center' });
+
+  const blob = doc.output('blob');
+
+  // Controlla dimensione: se >1MB, ricomprimi
+  if (blob.size > 1024 * 1024) {
+    const smaller = await compressImage(receipt.original, 900);
+    receipt.compressed = smaller;
+    return generatePdf(receipt);
+  }
+
+  return blob;
+}
+
+function render() {
+  const list = document.getElementById('receiptList');
+  const empty = document.getElementById('emptyState');
+  const header = document.getElementById('listHeader');
+  const badge = document.getElementById('countBadge');
+
+  empty.style.display = receipts.length ? 'none' : 'block';
+  header.style.display = receipts.length ? 'flex' : 'none';
+  badge.textContent = receipts.length;
+
+  list.innerHTML = '';
+
+  receipts.forEach(r => {
+    const card = document.createElement('div');
+    card.className = 'receipt-card';
+    card.innerHTML = `
+      <div class="card-header">
+        <img class="thumb" src="${r.compressed}" alt="">
+        <div class="card-info">
+          <div class="card-name">${r.name}</div>
+          <div class="card-meta">${r.sizeKb} KB originale</div>
+          <div class="pdf-status ${r.pdf ? 'ok' : 'pending'}">
+            ${r.pdf ? '✓ PDF pronto' : '○ Non ancora generato'}
+          </div>
+        </div>
+        <button class="card-delete" onclick="deleteReceipt(${r.id})">🗑</button>
+      </div>
+      <div class="card-fields">
+        <div class="field">
+          <label>Categoria</label>
+          <select onchange="update(${r.id}, 'category', this.value)">
+            ${categories.map(c => `<option value="${c.value}" ${r.category === c.value ? 'selected' : ''}>${c.label}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Importo (€)</label>
+          <input type="number" step="0.01" min="0" placeholder="0.00"
+            value="${r.amount}"
+            onchange="update(${r.id}, 'amount', this.value)">
+        </div>
+        <div class="field full">
+          <label>Note (opzionale)</label>
+          <input type="text" placeholder="es. pranzo di lavoro, biglietto treno…"
+            value="${r.note}"
+            onchange="update(${r.id}, 'note', this.value)">
+        </div>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function update(id, field, value) {
+  const r = receipts.find(r => r.id === id);
+  if (r) { r[field] = value; r.pdf = null; }
+}
+
+function deleteReceipt(id) {
+  receipts = receipts.filter(r => r.id !== id);
+  render();
+  updateButtons();
+}
+
+function updateButtons() {
+  const has = receipts.length > 0;
+  document.getElementById('saveBtn').disabled = !has;
+  document.getElementById('previewBtn').disabled = !has;
+}
+
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.innerHTML = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+async function previewAll() {
+  if (!receipts.length) return;
+  showToast('⏳ Generazione anteprima…');
+  try {
+    const r = receipts[0];
+    const blob = await generatePdf(r);
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank');
+  } catch (e) {
+    showToast('❌ Errore: ' + e.message, 'error');
+  }
+}
+
+async function saveAll() {
+  if (!receipts.length) return;
+
+  const mission = document.getElementById('missionName').value.trim();
+  if (!mission) {
+    showToast('⚠️ Inserisci il nome della missione prima di salvare', 'error');
+    document.getElementById('missionName').focus();
+    return;
+  }
+
+  const btn = document.getElementById('saveBtn');
+  btn.innerHTML = '<span class="spinner"></span> Generazione PDF…';
+  btn.disabled = true;
+
+  try {
+    for (let i = 0; i < receipts.length; i++) {
+      const r = receipts[i];
+      btn.innerHTML = `<span class="spinner"></span> ${i + 1}/${receipts.length} PDF…`;
+      const blob = await generatePdf(r);
+      r.pdf = blob;
+    }
+
+    render(); // aggiorna stati "PDF pronto"
+
+    // Salva uno per uno con Share Sheet (iOS → iCloud Drive)
+    const safeMission = mission.replace(/[^a-zA-Z0-9àèéìòù\s_-]/g, '').replace(/\s+/g, '_');
+    const today = new Date().toISOString().slice(0, 10);
+
+    if (receipts.length === 1) {
+      const r = receipts[0];
+      const cat = r.category;
+      const filename = `${safeMission}_${cat}_${today}.pdf`;
+      await shareFile(r.pdf, filename);
+    } else {
+      // Su iOS non c'è zip nativo, salviamo uno alla volta
+      for (let i = 0; i < receipts.length; i++) {
+        const r = receipts[i];
+        const cat = r.category;
+        const filename = `${safeMission}_${cat}_${String(i + 1).padStart(2, '0')}_${today}.pdf`;
+        await shareFile(r.pdf, filename);
+        if (i < receipts.length - 1) {
+          await new Promise(res => setTimeout(res, 500));
+        }
+      }
+    }
+
+    showToast('✅ PDF salvati! Ora sono in iCloud Drive.', 'success');
+  } catch (e) {
+    if (e.name !== 'AbortError') {
+      showToast('❌ ' + e.message, 'error');
+    }
+  } finally {
+    btn.innerHTML = '☁️ Salva su iCloud';
+    btn.disabled = false;
+    updateButtons();
+  }
+}
+
+async function shareFile(blob, filename) {
+  const file = new File([blob], filename, { type: 'application/pdf' });
+
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    await navigator.share({ files: [file], title: filename });
+  } else {
+    // Fallback: download diretto
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+}
+</script>
+</body>
+</html>
